@@ -3,12 +3,45 @@ from openai import OpenAI
 from config import Config
 from chatbot.prompt_manager import get_system_prompt
 
+def _build_client_and_params():
+    """Select NVIDIA by default (HF_TOKEN is also used for Space deployment), or HF when requested."""
+    use_hf = Config.AI_PROVIDER == 'huggingface' or (not Config.NVIDIA_API_KEY and Config.HF_TOKEN)
+    if use_hf and Config.HF_TOKEN:
+        client = OpenAI(
+            base_url="https://router.huggingface.co/v1",
+            api_key=Config.HF_TOKEN,
+        )
+        return client, {
+            "model": Config.HF_MODEL,
+            "temperature": 0.8,
+            "top_p": 0.95,
+            "max_tokens": 2048,
+            "stream": True,
+        }
+
+    if Config.NVIDIA_API_KEY:
+        client = OpenAI(
+            base_url="https://integrate.api.nvidia.com/v1",
+            api_key=Config.NVIDIA_API_KEY,
+        )
+        return client, {
+            "model": Config.NVIDIA_MODEL,
+            "temperature": 0.8,
+            "top_p": 0.95,
+            "max_tokens": 2048,
+            "frequency_penalty": 1.0,
+            "presence_penalty": 0.6,
+            "stream": True,
+        }
+
+    return None, None
+
+
 def get_chat_response_stream(session_id, message, language='en'):
-    # Initialize the client for NVIDIA API (OpenAI compatible)
-    client = OpenAI(
-        base_url="https://integrate.api.nvidia.com/v1",
-        api_key=Config.NVIDIA_API_KEY
-    )
+    client, request_params = _build_client_and_params()
+    if client is None:
+        yield "API Error: Neither HF_TOKEN nor NVIDIA_API_KEY is configured."
+        return
     
     system_prompt = get_system_prompt(language)
     
@@ -42,14 +75,8 @@ def get_chat_response_stream(session_id, message, language='en'):
 
     try:
         completion = client.chat.completions.create(
-            model="meta/llama-3.1-8b-instruct",
             messages=messages,
-            temperature=0.8,
-            top_p=0.95,
-            max_tokens=2048,
-            frequency_penalty=1.0,
-            presence_penalty=0.6,
-            stream=True
+            **request_params,
         )
         for chunk in completion:
             if hasattr(chunk, 'choices') and chunk.choices and len(chunk.choices) > 0:
