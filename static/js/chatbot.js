@@ -128,7 +128,7 @@ const Chatbot = {
                 <div class="avatar"><i class="fas fa-robot"></i></div>
                 <div class="bubble">
                     <span class="content"></span>
-                    <div class="msg-actions" style="margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 5px;">
+                    <div class="msg-actions" style="margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 5px; display: none;">
                         <button class="translate-btn" style="background: none; border: none; color: var(--primary); cursor: pointer; font-size: 0.85rem; padding: 0;">
                             <i class="fas fa-language"></i> Translate to Hindi
                         </button>
@@ -137,36 +137,52 @@ const Chatbot = {
             `;
             this.chatWindow.appendChild(msgDiv);
             const contentSpan = msgDiv.querySelector('.content');
+            const actionsDiv = msgDiv.querySelector('.msg-actions');
             const translateBtn = msgDiv.querySelector('.translate-btn');
 
             let originalText = "";
+            let translatedText = "";
             let isTranslated = false;
 
             translateBtn.addEventListener('click', async () => {
+                const sourceText = originalText || fullText;
+                if (!sourceText.trim()) return;
+
                 if (isTranslated) {
-                    contentSpan.innerHTML = this.formatText(originalText);
+                    contentSpan.innerHTML = this.formatText(sourceText);
                     translateBtn.innerHTML = '<i class="fas fa-language"></i> Translate to Hindi';
                     isTranslated = false;
                     return;
                 }
-                
+
+                if (translatedText) {
+                    contentSpan.innerHTML = this.formatText(translatedText);
+                    translateBtn.innerHTML = '<i class="fas fa-undo"></i> Show English';
+                    isTranslated = true;
+                    return;
+                }
+
+                translateBtn.disabled = true;
                 translateBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Translating...';
                 try {
                     const transRes = await fetch('/api/chat/translate', {
                         method: 'POST',
                         headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({text: originalText, target: 'hi'})
+                        body: JSON.stringify({text: sourceText, target: 'hi'})
                     });
                     const transData = await transRes.json();
-                    if(transData.translated) {
-                        contentSpan.innerHTML = this.formatText(transData.translated);
+                    if (transRes.ok && transData.translated) {
+                        translatedText = transData.translated;
+                        contentSpan.innerHTML = this.formatText(translatedText);
                         translateBtn.innerHTML = '<i class="fas fa-undo"></i> Show English';
                         isTranslated = true;
                     } else {
-                        translateBtn.innerHTML = '<i class="fas fa-language"></i> Translate to Hindi';
+                        translateBtn.innerHTML = '<i class="fas fa-exclamation-circle"></i> Translation failed - Retry';
                     }
-                } catch(e) {
-                    translateBtn.innerHTML = '<i class="fas fa-language"></i> Translate to Hindi';
+                } catch (e) {
+                    translateBtn.innerHTML = '<i class="fas fa-exclamation-circle"></i> Translation failed - Retry';
+                } finally {
+                    translateBtn.disabled = false;
                 }
             });
 
@@ -182,6 +198,9 @@ const Chatbot = {
                 this.chatWindow.scrollTop = this.chatWindow.scrollHeight;
             }
             originalText = fullText;
+            if (originalText.trim()) {
+                actionsDiv.style.display = 'block';
+            }
             
             if (window.Voice) window.Voice.speak(fullText);
 

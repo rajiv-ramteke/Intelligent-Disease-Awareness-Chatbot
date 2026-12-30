@@ -61,20 +61,20 @@ def chat_message():
 
     return Response(stream_with_context(generate()), content_type='text/plain')
 
-from deep_translator import GoogleTranslator
+from services.translation_service import translate_text_content
 
 @chat_bp.route('/translate', methods=['POST'])
 def translate_text():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     text = data.get('text', '')
     target_lang = data.get('target', 'hi')
     
-    if not text:
+    if not text or not text.strip():
         return jsonify({"error": "Text is required"}), 400
         
     try:
-        translated = GoogleTranslator(source='en', target=target_lang).translate(text)
+        translated = translate_text_content(text, target_lang)
         return jsonify({"translated": translated})
     except Exception as e:
-        print(f"Translation error: {e}")
+        print(f"Translation error: {e}", flush=True)
         return jsonify({"error": str(e)}), 500

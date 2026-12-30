@@ -37,3 +37,14 @@ def test_admin_dashboard(client):
     rv = client.get('/admin/')
     assert rv.status_code == 200
     assert b'Admin Dashboard' in rv.data
+
+def test_translate_missing_text(client):
+    rv = client.post('/api/chat/translate', json={})
+    assert rv.status_code == 400
+    assert b'Text is required' in rv.data
+
+def test_translate_success(client, monkeypatch):
+    monkeypatch.setattr('routes.chat_routes.translate_text_content', lambda text, target: f'HI:{text}')
+    rv = client.post('/api/chat/translate', json={'text': 'Fever', 'target': 'hi'})
+    assert rv.status_code == 200
+    assert rv.get_json() == {'translated': 'HI:Fever'}
