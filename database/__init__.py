@@ -11,7 +11,7 @@ else:
     SCHEMA_PATH = os.path.join(os.path.dirname(__file__), 'schema.sql')
 
 def get_db():
-    db = sqlite3.connect(DATABASE)
+    db = sqlite3.connect(DATABASE, timeout=30)
     db.row_factory = sqlite3.Row
     return db
 
